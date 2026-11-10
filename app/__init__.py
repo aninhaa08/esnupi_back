@@ -5,16 +5,23 @@ from flask_cors import CORS
 load_dotenv()
 
 from .config import Config
-from .extensions import db, migrate
+from .extensions import db, jwt, migrate
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if test_config is not None:
+        app.config.update(test_config)
 
     db.init_app(app)
     migrate.init_app(app, db)
+    jwt.init_app(app)
     CORS(app, resources={r"/api/*": {"origins": "http://localhost:5173"}})
+
+    from .errors import register_error_handlers
+
+    register_error_handlers(app)
 
     from . import models
 
