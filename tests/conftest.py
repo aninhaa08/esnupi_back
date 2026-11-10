@@ -11,7 +11,7 @@ from werkzeug.security import generate_password_hash
 from app import create_app
 from app.auth import get_owned_pet_or_404, login_required
 from app.extensions import db
-from app.models import Breed, Pet, Species, User
+from app.models import Breed, Medication, Pet, Species, User, Vaccine
 from app.validation import validate_json
 
 
@@ -153,3 +153,28 @@ def pet_factory(db_session):
         return pet
 
     return create_pet
+
+
+@pytest.fixture
+def vaccine_factory(db_session):
+    def create_vaccine(**overrides):
+        vaccine = Vaccine(name=overrides.pop("name", f"Vacina {uuid4().hex}"), **overrides)
+        db_session.add(vaccine)
+        db_session.flush()
+        return vaccine
+
+    return create_vaccine
+
+
+@pytest.fixture
+def medication_factory(db_session):
+    def create_medication(**overrides):
+        medication = Medication(
+            name=overrides.pop("name", f"Medicamento {uuid4().hex}"),
+            **overrides,
+        )
+        db_session.add(medication)
+        db_session.flush()
+        return medication
+
+    return create_medication
