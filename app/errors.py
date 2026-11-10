@@ -26,7 +26,10 @@ def _validation_message(error: ValidationError) -> str:
         "value_error": "não é válido",
         "extra_forbidden": "não é permitido",
     }
-    message = messages.get(error_type, "contém um valor inválido")
+    if error_type == "value_error":
+        message = str(context.get("error", "não é válido"))
+    else:
+        message = messages.get(error_type, "contém um valor inválido")
     return f"Campo '{field}' inválido: {message}."
 
 

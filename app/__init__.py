@@ -25,7 +25,9 @@ def create_app(test_config=None):
 
     from . import models
 
+    from .routes.auth import bp as auth_bp
     from .routes.health import bp as health_bp
     app.register_blueprint(health_bp, url_prefix="/api")
+    app.register_blueprint(auth_bp, url_prefix="/api")
 
     return app

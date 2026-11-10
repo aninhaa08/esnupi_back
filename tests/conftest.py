@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from werkzeug.security import generate_password_hash
 
 from app import create_app
+from app.auth import get_owned_pet_or_404, login_required
 from app.extensions import db
 from app.models import Breed, Pet, Species, User
 from app.validation import validate_json
@@ -42,7 +43,7 @@ def app():
         {
             "TESTING": True,
             "SQLALCHEMY_DATABASE_URI": database_url,
-            "JWT_SECRET_KEY": "test-only-signing-key",
+            "JWT_SECRET_KEY": "test-only-signing-key-with-at-least-32-bytes",
         }
     )
 
@@ -55,6 +56,12 @@ def app():
     def validation_test_route():
         data = validate_json(ValidationProbe)
         return jsonify(name=data.name)
+
+    @application.get("/api/test/pets/<int:pet_id>")
+    @login_required
+    def owned_pet_test_route(pet_id):
+        pet = get_owned_pet_or_404(pet_id)
+        return jsonify(id=pet.id, name=pet.name)
 
     with application.app_context():
         db.create_all()
@@ -71,22 +78,21 @@ def client(app):
     return app.test_client()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def db_session(app):
     with app.app_context():
-        connection = db.engine.connect()
-        transaction = connection.begin()
-        db.session.configure(
-            bind=connection,
-            join_transaction_mode="create_savepoint",
-        )
+        def clear_tables():
+            db.session.remove()
+            for table in reversed(db.metadata.sorted_tables):
+                db.session.execute(table.delete())
+            db.session.commit()
+            db.session.remove()
+
+        clear_tables()
         try:
             yield db.session
         finally:
-            db.session.remove()
-            transaction.rollback()
-            connection.close()
-            db.session.configure(bind=db.engine)
+            clear_tables()
 
 
 @pytest.fixture
