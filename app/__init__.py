@@ -28,8 +28,17 @@ def create_app(test_config=None):
     from .routes.auth import bp as auth_bp
     from .routes.appointments import bp as appointments_bp
     from .routes.health import bp as health_bp
+    from app.routes.pets import bp as pets_bp
+    from app.routes.vaccine_records import bp as vaccine_records_bp
+    from app.routes.medication_records import bp as medication_records_bp
+    from app.routes.vet_visits import bp as vet_visits_bp
+
     app.register_blueprint(health_bp, url_prefix="/api")
     app.register_blueprint(auth_bp, url_prefix="/api")
     app.register_blueprint(appointments_bp, url_prefix="/api")
+    app.register_blueprint(pets_bp, url_prefix="/api")
+    app.register_blueprint(vaccine_records_bp, url_prefix="/api")
+    app.register_blueprint(medication_records_bp, url_prefix="/api")
+    app.register_blueprint(vet_visits_bp, url_prefix="/api")
 
     return app
