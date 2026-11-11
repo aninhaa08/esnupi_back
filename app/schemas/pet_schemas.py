@@ -1,8 +1,10 @@
 from datetime import date
 from typing import Optional
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class PetCreateSchema(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(..., min_length=1, max_length=100)
     breed_id: int
     birth_date: Optional[date] = None
@@ -23,7 +25,10 @@ class PetCreateSchema(BaseModel):
             raise ValueError("A data de nascimento não pode ser no futuro.")
         return v
 
+
 class PetUpdateSchema(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     breed_id: Optional[int] = None
     birth_date: Optional[date] = None
@@ -33,7 +38,7 @@ class PetUpdateSchema(BaseModel):
     @field_validator("gender")
     @classmethod
     def validate_gender(cls, v: Optional[str]) -> Optional[str]:
-        if v and v not in ("M", "F"):
+        if v is not None and v not in ("M", "F"):
             raise ValueError("O gênero deve ser estritamente 'M' ou 'F'.")
         return v
 
