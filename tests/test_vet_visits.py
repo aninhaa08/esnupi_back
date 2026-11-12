@@ -108,7 +108,7 @@ def test_vet_visit_validations(client, setup_vet_visits_data):
         headers=headers,
     )
     assert resp.status_code == 422
-    assert resp.get_json()["error"] == "Prestador de serviço não encontrado"
+    assert resp.get_json()["error"] == "Prestador de serviço não encontrado."
 
 
 def test_list_get_update_delete_and_idor_vet_visit(client, setup_vet_visits_data):

@@ -127,7 +127,7 @@ def test_create_pet_validation_errors(client, setup_pets_data):
         headers=headers,
     )
     assert resp.status_code == 422
-    assert resp.get_json()["error"] == "Raça não encontrada"
+    assert resp.get_json()["error"] == "Raça não encontrada."
 
 
 def test_list_pets_only_returns_logged_user_pets_ordered(client, setup_pets_data):

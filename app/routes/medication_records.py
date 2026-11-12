@@ -2,9 +2,9 @@ from flask import Blueprint, jsonify
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from ..auth import current_user, login_required
+from ..auth import get_owned_pet_or_404, login_required
 from ..extensions import db
-from ..models import Medication, MedicationRecord, Pet
+from ..models import Medication, MedicationRecord
 from ..schemas.clinical_schemas import (
     MedicationRecordCreateSchema,
     MedicationRecordUpdateSchema,
@@ -12,11 +12,6 @@ from ..schemas.clinical_schemas import (
 from ..validation import validate_json
 
 bp = Blueprint("medication_records", __name__)
-
-
-def get_user_pet_or_404(pet_id: int, user_id: int) -> Pet | None:
-    stmt = select(Pet).where(Pet.id == pet_id, Pet.user_id == user_id)
-    return db.session.scalar(stmt)
 
 
 def _serialize_medication_record(r: MedicationRecord) -> dict:
@@ -34,10 +29,7 @@ def _serialize_medication_record(r: MedicationRecord) -> dict:
 @bp.get("/pets/<int:pet_id>/medications")
 @login_required
 def list_medication_records(pet_id: int):
-    user = current_user()
-    pet = get_user_pet_or_404(pet_id, user.id)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     stmt = (
         select(MedicationRecord)
@@ -53,16 +45,13 @@ def list_medication_records(pet_id: int):
 @bp.post("/pets/<int:pet_id>/medications")
 @login_required
 def create_medication_record(pet_id: int):
-    user = current_user()
-    pet = get_user_pet_or_404(pet_id, user.id)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     validated = validate_json(MedicationRecordCreateSchema)
 
     medication = db.session.get(Medication, validated.medication_id)
     if not medication:
-        return jsonify(error="Medicamento não encontrado"), 422
+        return jsonify(error="Medicamento não encontrado."), 422
 
     record = MedicationRecord(
         pet_id=pet.id,
@@ -81,10 +70,7 @@ def create_medication_record(pet_id: int):
 @bp.get("/pets/<int:pet_id>/medications/<int:record_id>")
 @login_required
 def get_medication_record(pet_id: int, record_id: int):
-    user = current_user()
-    pet = get_user_pet_or_404(pet_id, user.id)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     stmt = (
         select(MedicationRecord)
@@ -93,7 +79,7 @@ def get_medication_record(pet_id: int, record_id: int):
     )
     record = db.session.scalar(stmt)
     if not record:
-        return jsonify(error="Registro de medicamento não encontrado"), 404
+        return jsonify(error="Registro de medicamento não encontrado."), 404
 
     return jsonify(_serialize_medication_record(record)), 200
 
@@ -101,10 +87,7 @@ def get_medication_record(pet_id: int, record_id: int):
 @bp.route("/pets/<int:pet_id>/medications/<int:record_id>", methods=["PUT", "PATCH"])
 @login_required
 def update_medication_record(pet_id: int, record_id: int):
-    user = current_user()
-    pet = get_user_pet_or_404(pet_id, user.id)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     stmt = (
         select(MedicationRecord)
@@ -113,7 +96,7 @@ def update_medication_record(pet_id: int, record_id: int):
     )
     record = db.session.scalar(stmt)
     if not record:
-        return jsonify(error="Registro de medicamento não encontrado"), 404
+        return jsonify(error="Registro de medicamento não encontrado."), 404
 
     validated = validate_json(MedicationRecordUpdateSchema)
     fields_set = validated.model_fields_set
@@ -121,7 +104,7 @@ def update_medication_record(pet_id: int, record_id: int):
     if "medication_id" in fields_set and validated.medication_id is not None:
         medication = db.session.get(Medication, validated.medication_id)
         if not medication:
-            return jsonify(error="Medicamento não encontrado"), 422
+            return jsonify(error="Medicamento não encontrado."), 422
         record.medication_id = validated.medication_id
 
     if "dosage" in fields_set and validated.dosage is not None:
@@ -144,17 +127,14 @@ def update_medication_record(pet_id: int, record_id: int):
 @bp.delete("/pets/<int:pet_id>/medications/<int:record_id>")
 @login_required
 def delete_medication_record(pet_id: int, record_id: int):
-    user = current_user()
-    pet = get_user_pet_or_404(pet_id, user.id)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     stmt = select(MedicationRecord).where(
         MedicationRecord.id == record_id, MedicationRecord.pet_id == pet.id
     )
     record = db.session.scalar(stmt)
     if not record:
-        return jsonify(error="Registro de medicamento não encontrado"), 404
+        return jsonify(error="Registro de medicamento não encontrado."), 404
 
     db.session.delete(record)
     db.session.commit()

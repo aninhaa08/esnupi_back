@@ -123,7 +123,7 @@ def test_medication_record_validations(client, setup_medications_data):
         headers=headers,
     )
     assert resp.status_code == 422
-    assert resp.get_json()["error"] == "Medicamento não encontrado"
+    assert resp.get_json()["error"] == "Medicamento não encontrado."
 
 
 def test_list_get_update_delete_and_idor_medication_record(client, setup_medications_data):

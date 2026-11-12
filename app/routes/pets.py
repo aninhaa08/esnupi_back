@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from ..auth import current_user, login_required
+from ..auth import current_user, get_owned_pet_or_404, login_required
 from ..extensions import db
 from ..models import Breed, Pet
 from ..schemas.pet_schemas import PetCreateSchema, PetUpdateSchema
@@ -46,7 +46,7 @@ def create_pet():
 
     breed = db.session.get(Breed, data.breed_id)
     if not breed:
-        return jsonify(error="Raça não encontrada"), 422
+        return jsonify(error="Raça não encontrada."), 422
 
     new_pet = Pet(
         user_id=user.id,
@@ -66,15 +66,7 @@ def create_pet():
 @bp.get("/pets/<int:pet_id>")
 @login_required
 def get_pet(pet_id: int):
-    user = current_user()
-    stmt = (
-        select(Pet)
-        .options(joinedload(Pet.breed))
-        .where(Pet.id == pet_id, Pet.user_id == user.id)
-    )
-    pet = db.session.scalar(stmt)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     return jsonify(_serialize_pet(pet)), 200
 
@@ -82,15 +74,7 @@ def get_pet(pet_id: int):
 @bp.route("/pets/<int:pet_id>", methods=["PUT", "PATCH"])
 @login_required
 def update_pet(pet_id: int):
-    user = current_user()
-    stmt = (
-        select(Pet)
-        .options(joinedload(Pet.breed))
-        .where(Pet.id == pet_id, Pet.user_id == user.id)
-    )
-    pet = db.session.scalar(stmt)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     data = validate_json(PetUpdateSchema)
     fields_set = data.model_fields_set
@@ -98,7 +82,7 @@ def update_pet(pet_id: int):
     if "breed_id" in fields_set and data.breed_id is not None:
         breed = db.session.get(Breed, data.breed_id)
         if not breed:
-            return jsonify(error="Raça não encontrada"), 422
+            return jsonify(error="Raça não encontrada."), 422
         pet.breed_id = data.breed_id
 
     if "name" in fields_set and data.name is not None:
@@ -118,11 +102,7 @@ def update_pet(pet_id: int):
 @bp.delete("/pets/<int:pet_id>")
 @login_required
 def delete_pet(pet_id: int):
-    user = current_user()
-    stmt = select(Pet).where(Pet.id == pet_id, Pet.user_id == user.id)
-    pet = db.session.scalar(stmt)
-    if not pet:
-        return jsonify(error="Pet não encontrado"), 404
+    pet = get_owned_pet_or_404(pet_id)
 
     db.session.delete(pet)
     db.session.commit()

@@ -25,6 +25,18 @@ def _validation_message(error: ValidationError) -> str:
         "model_type": "deve ser um objeto JSON",
         "value_error": "não é válido",
         "extra_forbidden": "não é permitido",
+        "date_type": "deve ser uma data no formato AAAA-MM-DD",
+        "date_parsing": "deve ser uma data no formato AAAA-MM-DD",
+        "date_from_datetime_parsing": "deve ser uma data no formato AAAA-MM-DD",
+        "date_from_datetime_inexact": "deve ser uma data no formato AAAA-MM-DD",
+        "datetime_type": "deve ser uma data e hora no formato ISO 8601",
+        "datetime_parsing": "deve ser uma data e hora no formato ISO 8601",
+        "datetime_from_date_parsing": "deve ser uma data e hora no formato ISO 8601",
+        "decimal_type": "deve ser um número",
+        "decimal_parsing": "deve ser um número",
+        "greater_than": f"deve ser maior que {context.get('gt')}",
+        "decimal_max_digits": f"deve ter no máximo {context.get('max_digits')} dígitos",
+        "decimal_max_places": f"deve ter no máximo {context.get('decimal_places')} casas decimais",
     }
     if error_type == "value_error":
         message = str(context.get("error", "não é válido"))
@@ -43,7 +55,11 @@ def register_error_handlers(app: Flask) -> None:
             404: "Recurso não encontrado.",
             405: "Método HTTP não permitido.",
         }
-        return jsonify(error=messages.get(error.code, "Requisição inválida.")), error.code
+        if error.description and error.description != type(error).description:
+            message = error.description
+        else:
+            message = messages.get(error.code, "Requisição inválida.")
+        return jsonify(error=message), error.code
 
     @app.errorhandler(ValidationError)
     def handle_validation_error(error: ValidationError):
