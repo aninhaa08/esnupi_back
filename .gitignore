@@ -5,3 +5,6 @@ __pycache__/
 /.env
 instance/
 .ruff_cache/
+
+# Configurações locais do Claude Code
+.claude/

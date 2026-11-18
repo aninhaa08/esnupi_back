@@ -6,6 +6,7 @@ from ..auth import get_owned_pet_or_404, login_required
 from ..extensions import db
 from ..models import ServiceProvider, VetVisit
 from ..schemas.clinical_schemas import VetVisitCreateSchema, VetVisitUpdateSchema
+from ..serializers import iso_datetime
 from ..validation import validate_json
 
 bp = Blueprint("vet_visits", __name__)
@@ -17,7 +18,7 @@ def _serialize_vet_visit(v: VetVisit) -> dict:
         "pet_id": v.pet_id,
         "provider_id": v.provider_id,
         "provider_name": v.provider.name if v.provider else None,
-        "visit_date": v.visit_date.isoformat() if v.visit_date else None,
+        "visit_date": iso_datetime(v.visit_date),
         "reason": v.reason,
         "diagnosis": v.diagnosis,
     }

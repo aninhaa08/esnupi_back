@@ -78,7 +78,7 @@ def test_create_vet_visit_iso_datetime_and_utc_normalization(client, setup_vet_v
     assert body["provider_name"] == "Hospital Vet 24h"
     assert body["reason"] == "Check-up anual"
     assert body["diagnosis"] == "Animal em ótimas condições"
-    assert "17:30:00" in body["visit_date"]
+    assert body["visit_date"] == "2026-11-10T17:30:00+00:00"
 
 
 def test_vet_visit_validations(client, setup_vet_visits_data):
