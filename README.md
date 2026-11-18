@@ -36,8 +36,8 @@ cd esnupi_back
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 
-# 3. Instalar as dependências
-pip install -r requirements.txt
+# 3. Instalar as dependências (inclui pytest e ruff)
+pip install -r requirements-dev.txt
 
 # 4. Criar o .env a partir do exemplo e preencher os valores
 Copy-Item .env.example .env
@@ -48,7 +48,10 @@ docker compose up -d
 # 6. Aplicar as migrations
 flask db upgrade
 
-# 7. Rodar a API
+# 7. Popular os catálogos (espécies, raças, vacinas e medicamentos)
+flask seed
+
+# 8. Rodar a API
 flask run
 ```
 
@@ -78,19 +81,55 @@ esnupi_back/
 ├── app/
 │   ├── __init__.py        # create_app(): cria e configura a aplicação
 │   ├── config.py          # Lê as configurações do ambiente
-│   ├── extensions.py      # Instâncias de db e migrate (evita import circular)
+│   ├── extensions.py      # Instâncias de db, migrate e jwt (evita import circular)
+│   ├── auth.py            # current_user, login_required, get_owned_pet_or_404
+│   ├── errors.py          # Handlers globais: erros sempre no formato {"error": "..."}
+│   ├── validation.py      # validate_json(Schema) para o corpo das requisições
+│   ├── seed.py            # Comando `flask seed` (catálogos)
 │   ├── models/
 │   │   └── __init__.py    # Todos os modelos SQLAlchemy
-│   └── routes/
-│       ├── __init__.py
-│       └── health.py      # Blueprint de health check
+│   ├── schemas/           # Schemas Pydantic de entrada
+│   ├── utils/http.py      # Helpers de query string (int_arg, date_arg)
+│   └── routes/            # Um blueprint por domínio
 ├── migrations/            # Gerada pelo Flask-Migrate (deve ser versionada)
+├── tests/                 # pytest (precisa de um PostgreSQL de teste)
+├── .github/workflows/     # CI: lint, migrations e testes a cada PR
 ├── .env                   # Local, não versionado
 ├── .env.example
+├── Dockerfile             # Imagem de produção com gunicorn
 ├── docker-compose.yml     # PostgreSQL de desenvolvimento
-├── requirements.txt
+├── requirements.txt       # Dependências da aplicação
+├── requirements-dev.txt   # + pytest e ruff
 └── wsgi.py                # Entrada para o flask run e servidores WSGI
 ```
+
+## Endpoints
+
+Todas as rotas têm o prefixo `/api`. Rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`. Erros sempre vêm como `{"error": "mensagem"}`.
+
+| Recurso | Rotas |
+|---|---|
+| Health | `GET /health` |
+| Auth | `POST /auth/register`, `POST /auth/login`, 🔒 `GET /auth/me` |
+| Catálogos (públicos) | `GET /species`, `GET /species/<id>/breeds`, `GET /breeds?species_id=`, `GET /vaccines?species_id=` (inclui as vacinas gerais), `GET /medications` |
+| 🔒 Prestadores | `GET/POST /service-providers` (`?service_type=` filtra), `GET/PUT/PATCH/DELETE /service-providers/<id>` |
+| 🔒 Pets | `GET/POST /pets`, `GET/PUT/PATCH/DELETE /pets/<id>` |
+| 🔒 Vacinas aplicadas | `/pets/<id>/vaccines[/<record_id>]` |
+| 🔒 Medicamentos | `/pets/<id>/medications[/<record_id>]` |
+| 🔒 Consultas | `/pets/<id>/vet-visits[/<record_id>]` |
+| 🔒 Banho e tosa | `/pets/<id>/grooming[/<record_id>]` |
+| 🔒 Dieta | `/pets/<id>/diets[/<diet_id>]` |
+| 🔒 Peso | `/pets/<id>/weights[/<weight_id>]`, `GET /pets/<id>/weights/chart` (ambos aceitam `?from=AAAA-MM-DD&to=AAAA-MM-DD`) |
+| 🔒 Próximos compromissos | `GET /appointments/upcoming?days=30&include_overdue=false` |
+
+Os registros do pet seguem o mesmo padrão: `GET` lista e `POST` cria na rota da coleção; `GET`, `PUT`/`PATCH` (parcial) e `DELETE` na rota do item. Só o dono do pet acessa os registros (os demais recebem `404`).
+
+Detalhes do contrato:
+
+- **Peso:** `weight_kg` sai sempre como string com duas casas (`"12.50"`); o front converte com `Number()`. Na entrada aceita número ou string. `GET /weights` e `/weights/chart` vêm em ordem cronológica; o `chart` devolve `{pet_id, unit, points: [{date, weight_kg}], summary}`.
+- **Datas e horas:** datas em `AAAA-MM-DD`; data e hora em ISO 8601. Em banho e tosa, horários sem fuso são tratados como UTC e a resposta sempre traz `+00:00`.
+- **Prestadores:** são compartilhados entre usuários. Um prestador já usado em algum registro não pode ser excluído (`409`).
+- **Dieta:** `is_current` é `true` quando a dieta não tem `end_date`.
 
 ## Arquitetura
 
@@ -200,13 +239,40 @@ Regras:
 ## Comandos úteis
 
 ```powershell
-flask run                          # sobe a API em http://localhost:5000
-flask shell                        # shell interativo com o contexto da app
-flask db current                   # mostra a revisão atual do banco
-flask db history                   # lista o histórico de migrations
-pip install -r requirements.txt    # instala as dependências
-pip freeze | Out-File -Encoding utf8 requirements.txt   # atualiza o requirements
+flask run                            # sobe a API em http://localhost:5000
+flask seed                           # popula os catálogos (pode rodar de novo, não duplica)
+flask shell                          # shell interativo com o contexto da app
+flask db current                     # mostra a revisão atual do banco
+flask db history                     # lista o histórico de migrations
+flask db check                       # falha se algum model mudou sem migration
+pip install -r requirements-dev.txt  # instala as dependências (app + dev)
+pytest -q                            # roda os testes
+ruff check .                         # lint
 ```
+
+Ao adicionar uma dependência, inclua a linha com a versão fixa no `requirements.txt` (aplicação) ou no `requirements-dev.txt` (ferramentas de desenvolvimento). Evite `pip freeze` direto no arquivo: ele mistura as duas listas.
+
+## Testes, lint e CI
+
+Os testes precisam de um PostgreSQL **separado** do banco de desenvolvimento, porque apagam os dados a cada teste. Crie um banco extra (por exemplo `esnupi_db_test`) no mesmo container e aponte a `TEST_DATABASE_URL` do `.env` para ele:
+
+```powershell
+docker compose exec db psql -U <POSTGRES_USER> -d <POSTGRES_DB> -c "CREATE DATABASE esnupi_db_test"
+pytest -q
+```
+
+O workflow `.github/workflows/ci.yml` roda a cada pull request (e em push na `main` e na `dev`): `ruff check`, `flask db upgrade` + `flask db check`, `flask seed` e `pytest`.
+
+## Imagem Docker (produção)
+
+```powershell
+docker build -t esnupi-api .
+docker run --rm --env-file .env esnupi-api flask db upgrade
+docker run --rm --env-file .env esnupi-api flask seed
+docker run --rm --env-file .env -p 8000:8000 esnupi-api
+```
+
+A imagem roda com `gunicorn` na porta 8000, como usuário sem privilégios, e não inclui testes nem ferramentas de desenvolvimento. Dentro de um container, `localhost` na `DATABASE_URL` aponta para o próprio container: use o host real do banco.
 
 ## Problemas comuns
 
@@ -226,18 +292,20 @@ pip freeze | Out-File -Encoding utf8 requirements.txt   # atualiza o requirement
 - [x] Estrutura base (factory, config, extensões)
 - [x] Modelos e migrations do MER
 - [x] Health check
-- [ ] Autenticação (registro e login com JWT)
-- [ ] CRUD de pets
-- [ ] CRUD dos registros (vacinas, medicamentos, consultas, banho/tosa, dieta, peso)
-- [ ] Endpoint de próximos compromissos (lembretes)
-- [ ] Seed de espécies, raças, vacinas e medicamentos
-- [ ] Testes automatizados (pytest)
+- [x] Autenticação (registro e login com JWT)
+- [x] CRUD de pets
+- [x] CRUD dos registros (vacinas, medicamentos, consultas, banho/tosa, dieta, peso)
+- [x] Endpoint de próximos compromissos (lembretes)
+- [x] Catálogos públicos e seed de espécies, raças, vacinas e medicamentos
+- [x] CRUD de prestadores de serviço
+- [x] Testes automatizados (pytest) e CI (GitHub Actions)
+- [x] Dockerfile com gunicorn
 - [ ] Deploy
 
 ## Contribuindo
 
 1. Crie uma branch a partir da principal: `git checkout -b feat/nome-da-feature`.
-2. Confirme que `flask run` sobe sem erros e que `/api/health` responde antes de abrir o pull request.
+2. Antes de abrir o pull request, confirme que `flask run` sobe sem erros, que `/api/health` responde e que `pytest -q` e `ruff check .` passam.
 
 
 ## Regras de nomenclatura de commits

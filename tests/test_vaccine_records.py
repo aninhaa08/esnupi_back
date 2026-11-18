@@ -123,7 +123,7 @@ def test_vaccine_record_validations_species_dates_and_fks(client, setup_vaccines
         headers=headers,
     )
     assert resp.status_code == 422
-    assert resp.get_json()["error"] == "Vacina incompatível com a espécie do pet"
+    assert resp.get_json()["error"] == "Vacina incompatível com a espécie do pet."
 
     # next_dose_date anterior a administered_date
     resp = client.post(
@@ -144,7 +144,7 @@ def test_vaccine_record_validations_species_dates_and_fks(client, setup_vaccines
         headers=headers,
     )
     assert resp.status_code == 422
-    assert resp.get_json()["error"] == "Vacina não encontrada"
+    assert resp.get_json()["error"] == "Vacina não encontrada."
 
     # provider_id inexistente
     resp = client.post(
@@ -157,7 +157,7 @@ def test_vaccine_record_validations_species_dates_and_fks(client, setup_vaccines
         headers=headers,
     )
     assert resp.status_code == 422
-    assert resp.get_json()["error"] == "Prestador de serviço não encontrado"
+    assert resp.get_json()["error"] == "Prestador de serviço não encontrado."
 
 
 def test_list_get_update_delete_and_idor_vaccine_record(client, setup_vaccines_data):
