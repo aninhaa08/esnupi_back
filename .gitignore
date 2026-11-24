@@ -1,5 +1,10 @@
-   .venv/
-   __pycache__/
-   *.pyc
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
 /.env
-   instance/
+instance/
+.ruff_cache/
+
+# Configurações locais do Claude Code
+.claude/
