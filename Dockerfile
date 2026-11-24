@@ -20,4 +20,7 @@ USER esnupi
 
 EXPOSE 8000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "wsgi:app"]
+# Ao iniciar, aplica as migrations e os catálogos (os dois podem rodar de novo sem duplicar)
+# e só então sobe o servidor. Serve para hospedagens sem comando de pré-deploy, como o
+# plano gratuito do Render. Se a migration falhar, o servidor não sobe e o erro fica no log.
+CMD ["sh", "-c", "flask db upgrade && flask seed && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --access-logfile - wsgi:app"]
